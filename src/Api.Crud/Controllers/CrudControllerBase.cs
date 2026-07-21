@@ -1,19 +1,28 @@
-using System.Reflection;
+using eQuantic.Core.Api.Crud.Binders;
+using eQuantic.Core.Api.Crud.Extensions;
 using eQuantic.Core.Application.Crud.Services;
 using eQuantic.Core.Domain.Entities;
-using eQuantic.Core.Domain.Entities.Results;
 using eQuantic.Core.Domain.Entities.Requests;
+using Humanizer;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Routing;
 
 namespace eQuantic.Core.Api.Crud.Controllers;
 
 /// <summary>
-/// The CRUD controller base
+/// CRUD controller base. Adds <c>Create</c>, <c>Update</c> and <c>Delete</c> on top of
+/// <see cref="ReaderControllerBase{TEntity, TKey}"/>, mirroring
+/// <see cref="Handlers.CrudEndpointHandlers{TEntity,TRequest,TService,TKey}"/>.
 /// </summary>
 /// <typeparam name="TEntity"></typeparam>
 /// <typeparam name="TRequest"></typeparam>
 /// <typeparam name="TKey"></typeparam>
-public abstract class CrudControllerBase<TEntity, TRequest, TKey> : ControllerBase, ICrudController<TEntity, TRequest, TKey> where TEntity : class, IDomainEntity, new()
+[ApiController]
+public abstract class CrudControllerBase<TEntity, TRequest, TKey>
+    : ReaderControllerBase<TEntity, TKey>, ICrudController<TEntity, TRequest, TKey>
+    where TEntity : class, IDomainEntity, new()
+    where TKey : notnull
 {
     private readonly ICrudService<TEntity, TRequest, TKey> _service;
 
@@ -21,83 +30,78 @@ public abstract class CrudControllerBase<TEntity, TRequest, TKey> : ControllerBa
     /// Initializes a new instance of the <see cref="CrudControllerBase{TEntity, TRequest, TKey}"/> class
     /// </summary>
     /// <param name="service"></param>
-    protected CrudControllerBase(ICrudService<TEntity, TRequest, TKey> service)
+    protected CrudControllerBase(ICrudService<TEntity, TRequest, TKey> service) : base(service)
     {
         _service = service;
     }
 
     /// <summary>
-    /// Get paged list of entity by criteria
-    /// </summary>
-    /// <param name="request"></param>
-    /// <param name="cancellationToken"></param>
-    /// <returns></returns>
-    [HttpGet("")]
-    public virtual async Task<IActionResult> GetPagedList([FromQuery] PagedListRequest<TEntity> request, CancellationToken cancellationToken = default)
-    {
-        var pagedList = await _service.GetPagedListAsync(request, cancellationToken);
-        return Ok(new PagedListResult<TEntity>(pagedList));
-    }
-
-    /// <summary>
-    /// Get entity by identifier
-    /// </summary>
-    /// <param name="request"></param>
-    /// <param name="cancellationToken"></param>
-    /// <returns></returns>
-    [HttpGet("{id:int}")]
-    public virtual async Task<IActionResult> GetById([FromRoute] GetRequest<TKey> request, CancellationToken cancellationToken = default)
-    {
-        var item = await _service.GetByIdAsync(request, cancellationToken);
-        return Ok(item);
-    }
-
-    /// <summary>
     /// Create an entity
     /// </summary>
-    /// <param name="request"></param>
-    /// <param name="cancellationToken"></param>
-    /// <returns></returns>
     [HttpPost("")]
-    public virtual async Task<IActionResult> Create([FromQuery] CreateRequest<TRequest> request, CancellationToken cancellationToken = default)
+    public virtual async Task<ActionResult<TKey>> Create(
+        [FromBody] TRequest request,
+        CancellationToken cancellationToken = default)
     {
-        var result = await _service.CreateAsync(request, cancellationToken);
-        var routeName = this.GetType()
-            .GetMethod(nameof(GetById))?
-            .GetCustomAttribute<HttpGetAttribute>()?
-            .Name;
-        if (!string.IsNullOrEmpty(routeName))
-        {
-            return CreatedAtRoute(routeName, new { id = result }, result);
-        }
-
-        var actionName = nameof(GetById);
-        return CreatedAtAction(actionName, new { id = result }, result);
+        var result = await _service.CreateAsync(new CreateRequest<TRequest>(request), cancellationToken);
+        return CreatedResult(result);
     }
 
     /// <summary>
     /// Update an entity by identifier
     /// </summary>
-    /// <param name="request"></param>
-    /// <param name="cancellationToken"></param>
-    /// <returns></returns>
-    [HttpPut("{id:int}")]
-    public virtual async Task<IActionResult> Update([FromQuery] UpdateRequest<TRequest, TKey> request, CancellationToken cancellationToken = default)
+    [HttpPut("{id}")]
+    public virtual async Task<IActionResult> Update(
+        [ModelBinder(typeof(KeyModelBinder))] TKey id,
+        [FromBody] TRequest request,
+        CancellationToken cancellationToken = default)
     {
-        var result = await _service.UpdateAsync(request, cancellationToken);
-        return NoContent();
+        var result = await _service.UpdateAsync(new UpdateRequest<TRequest, TKey>(id, request), cancellationToken);
+        return result ? Ok() : BadRequest();
     }
 
     /// <summary>
     /// Delete an entity by identifier
     /// </summary>
-    /// <param name="request"></param>
-    /// <param name="cancellationToken"></param>
-    /// <returns></returns>
-    [HttpDelete("{id:int}")]
-    public virtual async Task<IActionResult> Delete([FromQuery] ItemRequest<TKey> request, CancellationToken cancellationToken = default)
+    [HttpDelete("{id}")]
+    public virtual async Task<IActionResult> Delete(
+        [ModelBinder(typeof(KeyModelBinder))] TKey id,
+        CancellationToken cancellationToken = default)
     {
-        var result = await _service.DeleteAsync(request, cancellationToken);
-        return NoContent();
+        var result = await _service.DeleteAsync(new ItemRequest<TKey>(id), cancellationToken);
+        return result ? Ok() : BadRequest();
+    }
+
+    /// <summary>
+    /// Builds the 201 Created result, resolving the <c>GetById</c> location when possible.
+    /// </summary>
+    protected ActionResult<TKey> CreatedResult(TKey key)
+    {
+        var url = Url.Action(nameof(GetById), GetCreatedRouteValues(key));
+        return url != null
+            ? Created(url, key)
+            : StatusCode(StatusCodes.Status201Created, key);
+    }
+
+    /// <summary>
+    /// Builds the route values used to resolve the created entity location.
+    /// Override to inject additional values (e.g. a referenced parent identifier).
+    /// </summary>
+    protected virtual RouteValueDictionary GetCreatedRouteValues(TKey key)
+    {
+        var values = new RouteValueDictionary();
+        if (RoutePatternBuilder.IsPrimitiveKey(typeof(TKey)))
+        {
+            values["id"] = key;
+        }
+        else
+        {
+            foreach (var property in typeof(TKey).GetProperties())
+            {
+                values[property.Name.Camelize()!] = property.GetValue(key);
+            }
+        }
+
+        return values;
     }
 }
