@@ -1,5 +1,11 @@
 # Changelog
 
+## [4.3.0](https://github.com/eQuantic/core-api-crud/compare/v4.2.1...v4.3.0) (2026-12-22)
+
+### Features
+
+* move to core-ddd 7.3 and core-api 6.3 ([#20](https://github.com/eQuantic/core-api-crud/issues/20)) ([95bc413](https://github.com/eQuantic/core-api-crud/commit/95bc4136d5dda4fe871a214116ae1d724ccdca14)), closes [#19](https://github.com/eQuantic/core-api-crud/issues/19)
+
 ## [4.2.1](https://github.com/eQuantic/core-api-crud/compare/v4.2.0...v4.2.1) (2026-11-20)
 
 ### Bug Fixes
