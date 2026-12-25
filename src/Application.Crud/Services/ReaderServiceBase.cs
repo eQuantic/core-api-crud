@@ -108,7 +108,7 @@ public abstract class ReaderServiceBase<TEntity, TDataEntity, TKey, TUserKey> : 
             options.Where(predicate);
         }
 
-        ApplySorting(options, request.GetSorts());
+        ApplySorting(options, request.GetSorts(ReadOptions.QueryString));
         Include(options, request.IncludeFields);
         OnConfigureQuery(CrudAction.GetPaged, options);
 
@@ -137,7 +137,7 @@ public abstract class ReaderServiceBase<TEntity, TDataEntity, TKey, TUserKey> : 
     /// <summary>The data-shaped predicate: the request's domain filter cast to the data entity, plus any reference filter.</summary>
     protected Expression<Func<TDataEntity, bool>>? BuildFilter(PagedListRequest<TEntity> request)
     {
-        var domainPredicate = request.GetFilterPredicate();
+        var domainPredicate = request.GetFilterPredicate(ReadOptions.QueryString);
         var predicate = domainPredicate is null ? null : Cast.Predicate(domainPredicate);
         return Combine(predicate, GetReferenceFilter(request));
     }
@@ -154,6 +154,11 @@ public abstract class ReaderServiceBase<TEntity, TDataEntity, TKey, TUserKey> : 
         var orderBy = string.Join(",", sortings.Select(sort =>
         {
             var path = MemberPath(Cast.Lambda(sort.KeySelector));
+            if (path.Length == 0)
+            {
+                throw new ExpressionSerializationException($"'{sort.Path}' is not a member, and a listing is only ordered by members.");
+            }
+
             return sort.Direction == SortDirection.Descending ? $"{path}:desc" : path;
         }));
 

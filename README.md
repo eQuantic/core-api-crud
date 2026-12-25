@@ -132,6 +132,17 @@ public class OrderService : CrudServiceBase<Order, OrderRequest, OrderData, User
 }
 ```
 
+#### What a query string may reach
+
+The `filterBy` of a listing names public members and calls methods that only compute, such as `name.toLower()`. Its
+`orderBy` names members. Anything else throws `ExpressionSerializationException`, which the exception filter of
+`eQuantic.Core.Api` answers with **400**. A service allows a method of its own in its options:
+
+```csharp
+public OrderService(/* ... */) : base(/* ... */, options =>
+    options.QueryString = new QueryStringOptions().AllowMethods(typeof(string), nameof(string.Replace)))
+```
+
 ### The `Program.cs`
 
 ```csharp
