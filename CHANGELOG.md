@@ -1,5 +1,11 @@
 # Changelog
 
+## [4.4.0](https://github.com/eQuantic/core-api-crud/compare/v4.3.0...v4.4.0) (2026-12-25)
+
+### Features
+
+* move to core-ddd 7.5 and core-api 6.5, and let a service say what a query string may reach ([#21](https://github.com/eQuantic/core-api-crud/issues/21)) ([ea497cd](https://github.com/eQuantic/core-api-crud/commit/ea497cd975f6a51c8738bccd9e49367f9541eec9))
+
 ## [4.3.0](https://github.com/eQuantic/core-api-crud/compare/v4.2.1...v4.3.0) (2026-12-22)
 
 ### Features
