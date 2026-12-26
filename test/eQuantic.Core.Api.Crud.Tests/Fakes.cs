@@ -65,6 +65,9 @@ public sealed class FakeChildExampleService : IChildExampleService
     private readonly Dictionary<int, ChildExample> _store = new();
     private int _next;
 
+    /// <summary>The last paged-list request received, or null when none reached the service.</summary>
+    public PagedListRequest<ChildExample>? LastPagedRequest { get; private set; }
+
     public ChildExample Seed(int id, string name)
     {
         var entity = new ChildExample { Id = id, Name = name };
@@ -96,6 +99,7 @@ public sealed class FakeChildExampleService : IChildExampleService
 
     public Task<IPagedEnumerable<ChildExample>?> GetPagedListAsync(PagedListRequest<ChildExample> request, CancellationToken cancellationToken = default)
     {
+        LastPagedRequest = request;
         var items = _store.Values.ToList();
         return Task.FromResult<IPagedEnumerable<ChildExample>?>(new PagedList<ChildExample>(items, items.Count));
     }
@@ -107,6 +111,9 @@ public sealed class FakeChildExampleService : IChildExampleService
 public sealed class FakeExampleWithComplexKeyService : IExampleWithComplexKeyService
 {
     private readonly Dictionary<ExampleWithComplexKeyData.ExampleKey, ExampleWithComplexKey> _store = new();
+
+    /// <summary>The last paged-list request received, or null when none reached the service.</summary>
+    public PagedListRequest<ExampleWithComplexKey>? LastPagedRequest { get; private set; }
 
     public ExampleWithComplexKey Seed(string code, string location)
     {
@@ -135,6 +142,7 @@ public sealed class FakeExampleWithComplexKeyService : IExampleWithComplexKeySer
 
     public Task<IPagedEnumerable<ExampleWithComplexKey>?> GetPagedListAsync(PagedListRequest<ExampleWithComplexKey> request, CancellationToken cancellationToken = default)
     {
+        LastPagedRequest = request;
         var items = _store.Values.ToList();
         return Task.FromResult<IPagedEnumerable<ExampleWithComplexKey>?>(new PagedList<ExampleWithComplexKey>(items, items.Count));
     }

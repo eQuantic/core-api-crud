@@ -143,6 +143,9 @@ public OrderService(/* ... */) : base(/* ... */, options =>
     options.QueryString = new QueryStringOptions().AllowMethods(typeof(string), nameof(string.Replace)))
 ```
 
+A `filterBy` or an `orderBy` that cannot be read, such as `filterBy=name:nope(Foo)`, is a **400** too, on a controller
+and on a Minimal API endpoint alike. It never reaches the service as a listing with no filter.
+
 ### The `Program.cs`
 
 ```csharp
@@ -166,9 +169,7 @@ builder.Services
     {
         options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter());
         options.JsonSerializerOptions.PropertyNamingPolicy = JsonNamingPolicy.CamelCase;
-    })
-    .AddFilterModelBinder()
-    .AddSortModelBinder();
+    });
 
 builder.Services
     .AddEndpointsApiExplorer()
